@@ -56,4 +56,4 @@ flask-googlestorage/
 - **Tox**: Tests and linting must be run using `tox`.
 - **Commands**:
   - Run linting: `uv run tox -e lint`
-  - Run all tests: `uv run tox -e py310,py311,py312,py313,py314`
+  - Run all tests: `uv run tox -e py311,py312,py313,py314`

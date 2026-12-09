@@ -2,6 +2,12 @@
 Changelog
 *********
 
+0.4.0 (unreleased)
+++++++++++++++++++
+
+- Drop support for Python older than 3.11
+
+
 0.3.1 (2026-07-22)
 ++++++++++++++++++
 
