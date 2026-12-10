@@ -22,9 +22,9 @@ classifiers = [
 ]
 requires-python = ">=3.11"
 dependencies = [
-  "flask>=2.0.0",
-  "google-cloud-storage>=2.16",
-  "tenacity>=8.0.0",
+  "flask>=3.1.0",
+  "google-cloud-storage>=3.0.0",
+  "tenacity>=9.0.0",
 ]
 
 [project.urls]
