@@ -6,6 +6,7 @@ Changelog
 ++++++++++++++++++
 
 - Drop support for Python older than 3.11
+- Bump minimum dependency versions: ``flask>=3.1.0``, ``google-cloud-storage>=3.0.0``, and ``tenacity>=9.0.0``
 
 
 0.3.1 (2026-07-22)

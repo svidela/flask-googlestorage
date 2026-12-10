@@ -369,9 +369,9 @@ tests = [
 
 [package.metadata]
 requires-dist = [
-    { name = "flask", specifier = ">=2.0.0" },
-    { name = "google-cloud-storage", specifier = ">=2.16" },
-    { name = "tenacity", specifier = ">=8.0.0" },
+    { name = "flask", specifier = ">=3.1.0" },
+    { name = "google-cloud-storage", specifier = ">=3.0.0" },
+    { name = "tenacity", specifier = ">=9.0.0" },
 ]
 
 [package.metadata.requires-dev]
