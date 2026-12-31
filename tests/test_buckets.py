@@ -6,7 +6,7 @@ import pytest
 from flask import url_for
 from werkzeug.datastructures import FileStorage
 
-from flask_googlestorage import Bucket
+from flask_googlestorage import Bucket, LocalBucket
 from flask_googlestorage.exceptions import NotAllowedUploadError, NotFoundBucketError
 from google.cloud.exceptions import GoogleCloudError
 
@@ -136,6 +136,17 @@ def test_bucket_signed_url(bucket):
     storage_mock.signed_url.assert_called_with("bar.txt")
 
 
+def test_bucket_list(bucket):
+    expected = [pathlib.PurePath("foo.txt"), pathlib.PurePath("sub/bar.txt")]
+    with bucket.storage_ctx(mock.MagicMock()) as storage_mock:
+        storage_mock.list.return_value = expected
+        assert bucket.list() == expected
+        storage_mock.list.assert_called_with(prefix=None)
+
+        bucket.list(prefix="sub/", max_results=10)
+        storage_mock.list.assert_called_with(prefix="sub/", max_results=10)
+
+
 @pytest.mark.parametrize("path", ("foo.txt", "foo/file.txt", "foo/bar/file.tx"))
 def test_local_save(path, empty_txt, local_bucket):
     path = pathlib.PurePath(path)
@@ -206,6 +217,46 @@ def test_local_delete_not_exists(local_bucket):
     local_bucket.delete("foo.txt")
 
 
+def test_local_list_empty_and_missing_destination(tmp_path):
+    missing = LocalBucket("files", tmp_path / "does-not-exist")
+    assert missing.list() == []
+
+    empty = LocalBucket("files", tmp_path / "empty")
+    empty.destination.mkdir()
+    assert empty.list() == []
+
+
+def test_local_list_nested_and_prefix(local_bucket):
+    (local_bucket.destination / "b.txt").touch()
+    (local_bucket.destination / "a.txt").touch()
+    (local_bucket.destination / "empty_dir").mkdir()
+    sub = local_bucket.destination / "photos" / "2026"
+    sub.mkdir(parents=True)
+    (sub / "cat.jpg").touch()
+    (local_bucket.destination / "photos" / "dog.jpg").touch()
+
+    assert local_bucket.list() == [
+        pathlib.PurePath("a.txt"),
+        pathlib.PurePath("b.txt"),
+        pathlib.PurePath("photos/2026/cat.jpg"),
+        pathlib.PurePath("photos/dog.jpg"),
+    ]
+    assert local_bucket.list(prefix="photos/") == [
+        pathlib.PurePath("photos/2026/cat.jpg"),
+        pathlib.PurePath("photos/dog.jpg"),
+    ]
+    assert local_bucket.list(prefix="photos/2026/") == [
+        pathlib.PurePath("photos/2026/cat.jpg"),
+    ]
+    assert local_bucket.list(prefix="missing/") == []
+    assert local_bucket.list(prefix="a", max_results=5) == [pathlib.PurePath("a.txt")]
+
+
+def test_app_local_bucket_list(app_local):
+    bucket = Bucket("files")
+    assert bucket.list() == [pathlib.PurePath("bar.txt"), pathlib.PurePath("foo.txt")]
+
+
 @pytest.mark.parametrize("file, content", [("foo.txt", "Foo content"), ("bar.txt", "Bar content")])
 def test_local_download(file, content, app_local):
     with app_local.test_client() as client:
@@ -256,6 +307,28 @@ def test_cloud_delete(cloud_bucket, google_bucket_mock):
     google_bucket_mock.get_blob("foo.txt").delete.assert_called_once()
 
     cloud_bucket.delete("bar.txt")
+
+
+def test_cloud_list(cloud_bucket, google_bucket_mock):
+    blob_a = mock.MagicMock()
+    blob_a.name = "a.txt"
+    blob_dir = mock.MagicMock()
+    blob_dir.name = "photos/"
+    blob_b = mock.MagicMock()
+    blob_b.name = "photos/cat.jpg"
+    google_bucket_mock.list_blobs.return_value = [blob_a, blob_dir, blob_b]
+
+    result = cloud_bucket.list(prefix="photos/", max_results=10)
+
+    google_bucket_mock.list_blobs.assert_called_once_with(prefix="photos/", max_results=10)
+    assert result == [pathlib.PurePath("a.txt"), pathlib.PurePath("photos/cat.jpg")]
+
+
+def test_cloud_list_empty(cloud_bucket, google_bucket_mock):
+    google_bucket_mock.list_blobs.return_value = []
+
+    assert cloud_bucket.list() == []
+    google_bucket_mock.list_blobs.assert_called_once_with(prefix=None)
 
 
 def test_cloud_url(app_cloud, cloud_bucket):

@@ -90,6 +90,26 @@ class LocalBucket:
         if filepath.is_file():
             filepath.unlink()
 
+    def list(self, prefix: str | None = None, **kwargs) -> list[PurePath]:
+        """List the relative paths of files stored in this bucket.
+
+        :param prefix: An optional path prefix used to filter the returned files.
+
+        :returns: A sorted list of relative :py:class:`pathlib.PurePath` objects.
+        """
+        if not self.destination.exists():
+            return []
+
+        files = [
+            PurePath(path.relative_to(self.destination))
+            for path in self.destination.rglob("*")
+            if path.is_file()
+        ]
+        if prefix is not None:
+            files = [path for path in files if path.as_posix().startswith(prefix)]
+
+        return sorted(files, key=lambda path: path.as_posix())
+
 
 class CloudBucket:
     """This class represents a bucket in Google Cloud Storage. Apart from the
@@ -224,6 +244,19 @@ class CloudBucket:
             blob.delete()
 
         self.local.delete(name)
+
+    def list(self, prefix: str | None = None, **kwargs) -> list[PurePath]:
+        """List the relative paths of blobs stored in this bucket.
+
+        :param prefix: An optional prefix used to filter the returned blobs.
+
+        :param kwargs: Additional keyword arguments forwarded to
+                       :py:meth:`google.cloud.storage.bucket.Bucket.list_blobs`.
+
+        :returns: A list of relative :py:class:`pathlib.PurePath` objects.
+        """
+        blobs = self.bucket.list_blobs(prefix=prefix, **kwargs)
+        return [PurePath(blob.name) for blob in blobs if not blob.name.endswith("/")]
 
 
 class Bucket:
@@ -361,3 +394,14 @@ class Bucket:
         :returns: The signed URL to download the file.
         """
         return self.storage.signed_url(filename)
+
+    def list(self, prefix: str | None = None, **kwargs) -> list[PurePath]:
+        """List the relative paths of files in this bucket.
+
+        :param prefix: An optional path prefix used to filter the returned files.
+
+        :param kwargs: Additional keyword arguments forwarded to the underlying storage backend.
+
+        :returns: A list of relative :py:class:`pathlib.PurePath` objects.
+        """
+        return self.storage.list(prefix=prefix, **kwargs)
